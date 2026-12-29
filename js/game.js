@@ -10,10 +10,14 @@
       this.state = global.CONFIG.STATES.MENU;
       this.currentLevelIndex = 0;
       this.elapsedTime = 0;
+      this.score = 0;
       this.pantograph = null;
       this.wallBlocks = new Map();
       this.activePolarity = '+';
       this.repelFeedback = null;
+      this.integrity = global.CONFIG.MAX_INTEGRITY;
+      this.surge = null;
+      this.surgeCooldown = 3.0;
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
@@ -58,6 +62,9 @@
       this.wallBlocks.clear();
       this.activePolarity = '+';
       this.repelFeedback = null;
+      this.integrity = global.CONFIG.MAX_INTEGRITY;
+      this.surge = null;
+      this.surgeCooldown = 3.0;
       this._initPantograph();
       this.setState(global.CONFIG.STATES.PLAYING);
     }
@@ -135,6 +142,8 @@
           this.repelFeedback = null;
         }
       }
+      this._updateSurge(dt);
+      if (this.state !== global.CONFIG.STATES.PLAYING) return;
       if (this.pantograph) {
         if (this.input.wasPressed('Digit1')) {
           this.pantograph.setScale(2);
@@ -161,12 +170,14 @@
                 polarity: this.activePolarity
               });
               if (this._checkBlueprintWin()) {
+                this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
                 this.setState(global.CONFIG.STATES.WIN);
               }
             }
           } else if (this.input.mouse.rightJustPressed) {
             this.wallBlocks.delete(key);
             if (this._checkBlueprintWin()) {
+              this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
               this.setState(global.CONFIG.STATES.WIN);
             }
           }
@@ -183,6 +194,78 @@
       } else if (this.input.wasPressed('KeyM')) {
         this.setState(STATES.MENU);
       }
+    }
+
+    _updateSurge(dt) {
+      const { RELAY_WALL } = global.CONFIG.LAYOUT;
+      const { SURGE_WARNING_TIME, SURGE_INTERVAL, STATES } = global.CONFIG;
+
+      if (!this.surge) {
+        this.surgeCooldown -= dt;
+        if (this.surgeCooldown <= 0) {
+          const row = Math.floor(Math.random() * RELAY_WALL.rows);
+          this.surge = {
+            row,
+            phase: 'WARNING',
+            timer: SURGE_WARNING_TIME,
+            strikeTimer: 0.35
+          };
+        }
+        return;
+      }
+
+      if (this.surge.phase === 'WARNING') {
+        this.surge.timer -= dt;
+        if (this.surge.timer <= 0) {
+          this._executeSurgeStrike(this.surge.row);
+          this.surge.phase = 'STRIKE';
+        }
+      } else if (this.surge.phase === 'STRIKE') {
+        this.surge.strikeTimer -= dt;
+        if (this.surge.strikeTimer <= 0) {
+          this.surge = null;
+          this.surgeCooldown = SURGE_INTERVAL;
+        }
+      }
+    }
+
+    _executeSurgeStrike(row) {
+      // Remove unlocked (unblocked) blocks in the struck row
+      const toRemove = [];
+      this.wallBlocks.forEach((block, key) => {
+        if (block.row === row && !this._isBlockLocked(block.col, block.row, block.polarity)) {
+          toRemove.push(key);
+        }
+      });
+      for (const key of toRemove) {
+        this.wallBlocks.delete(key);
+      }
+
+      // Check if the pantograph tool is in the struck row
+      const snapped = this._getSnappedWallCell();
+      if (snapped && snapped.row === row) {
+        const damage = Math.floor(Math.random() * 3) + 1; // 1 to 3 integrity
+        this.integrity = Math.max(0, this.integrity - damage);
+        if (this.integrity <= 0) {
+          this.setState(global.CONFIG.STATES.LOSE);
+        }
+      }
+    }
+
+    _isBlockLocked(col, row, polarity) {
+      const neighbors = [
+        [col + 1, row],
+        [col - 1, row],
+        [col, row + 1],
+        [col, row - 1]
+      ];
+      for (const [nc, nr] of neighbors) {
+        const neighbor = this.wallBlocks.get(`${nc},${nr}`);
+        if (neighbor && neighbor.polarity !== polarity) {
+          return true;
+        }
+      }
+      return false;
     }
 
     _checkBlueprintWin() {
@@ -400,16 +483,31 @@
       const { CANVAS_WIDTH, CANVAS_HEIGHT, COLORS, LAYOUT } = global.CONFIG;
       const level = this.levels[this.currentLevelIndex] || { title: 'Level' };
 
-      // Top HUD
+      // Top HUD: Level, Score, Blocks Left, Integrity, Time
+      const targetCount = Array.isArray(level.blueprint) ? level.blueprint.length : 0;
+      const blocksLeft = Math.max(0, targetCount - this.wallBlocks.size);
+
       ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.TEXT_PRIMARY;
-      ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText(level.title, 24, 42);
+      ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText(level.title, 24, 40);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLORS.TEXT_PRIMARY;
+      ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Score: ${this.score}`, 410, 40);
+
+      ctx.fillStyle = blocksLeft === 0 ? '#4ade80' : COLORS.TEXT_SECONDARY;
+      ctx.fillText(`Blocks Left: ${blocksLeft}`, 555, 40);
 
       ctx.textAlign = 'right';
+      ctx.fillStyle = this.integrity <= 3 ? '#f87171' : '#4ade80';
+      ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Integrity: ${this.integrity}/${global.CONFIG.MAX_INTEGRITY}`, CANVAS_WIDTH - 145, 40);
+
       ctx.fillStyle = COLORS.ACCENT;
-      ctx.font = '600 18px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`Time: ${this.elapsedTime.toFixed(1)}s`, CANVAS_WIDTH - 24, 42);
+      ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Time: ${this.elapsedTime.toFixed(1)}s`, CANVAS_WIDTH - 24, 40);
 
       // Left: Small Blueprint Panel
       this._renderBlueprintPanel(LAYOUT.BLUEPRINT);
@@ -616,6 +714,39 @@
         ctx.fillText('REPEL!', rx + wall.cellSize / 2, ry - 6);
       }
 
+      // Draw voltage surge warning or strike on the marked row
+      if (this.surge) {
+        const sy = gridY + this.surge.row * wall.cellSize;
+        if (this.surge.phase === 'WARNING') {
+          const pulse = 0.2 + 0.15 * Math.sin(this.elapsedTime * 16);
+          ctx.fillStyle = `rgba(248, 113, 113, ${pulse})`;
+          ctx.fillRect(gridX, sy, gridWidth, wall.cellSize);
+          ctx.strokeStyle = '#f87171';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(gridX, sy, gridWidth, wall.cellSize);
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+          ctx.fillText(`SURGE ${Math.max(0, this.surge.timer).toFixed(1)}s`, gridX + 6, sy + 16);
+        } else if (this.surge.phase === 'STRIKE') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.fillRect(gridX, sy, gridWidth, wall.cellSize);
+
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          const midY = sy + wall.cellSize / 2;
+          ctx.moveTo(gridX, midY);
+          for (let sx = gridX + 24; sx < gridX + gridWidth; sx += 24) {
+            const jitter = (Math.random() - 0.5) * 16;
+            ctx.lineTo(sx, midY + jitter);
+          }
+          ctx.lineTo(gridX + gridWidth, midY);
+          ctx.stroke();
+        }
+      }
+
       if (hoverCol >= 0 && hoverRow >= 0) {
         ctx.textAlign = 'right';
         ctx.fillStyle = COLORS.ACCENT;
@@ -673,7 +804,7 @@
 
       ctx.fillStyle = COLORS.TEXT_PRIMARY;
       ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`${level.title} — ${this.elapsedTime.toFixed(1)}s`, CANVAS_WIDTH / 2, 275);
+      ctx.fillText(`${level.title} — ${this.elapsedTime.toFixed(1)}s  |  Score: ${this.score}`, CANVAS_WIDTH / 2, 275);
 
       ctx.fillStyle = COLORS.TEXT_SECONDARY;
       ctx.font = '500 18px system-ui, -apple-system, sans-serif';
