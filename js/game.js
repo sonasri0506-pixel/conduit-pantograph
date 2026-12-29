@@ -14,10 +14,11 @@
       this.score = 0;
       this.pantograph = null;
       this.wallBlocks = new Map();
+      this.deadZones = new Set();
       this.activePolarity = '+';
       this.repelFeedback = null;
       this.integrity = global.CONFIG.MAX_INTEGRITY;
-      this.surge = null;
+      this.surges = [];
       this.surgeCooldown = 3.0;
       this.surgeRowIndex = 0;
       this.running = false;
@@ -64,6 +65,12 @@
       this.elapsedTime = 0;
       this.timeRemaining = typeof level.timeLimit === 'number' ? level.timeLimit : global.CONFIG.LEVEL_TIME_LIMIT;
       this.wallBlocks.clear();
+      this.deadZones.clear();
+      if (Array.isArray(level.deadZones)) {
+        for (const dz of level.deadZones) {
+          this.deadZones.add(`${dz.col},${dz.row}`);
+        }
+      }
       if (Array.isArray(level.anchors)) {
         for (const anchor of level.anchors) {
           this.wallBlocks.set(`${anchor.col},${anchor.row}`, {
@@ -77,7 +84,7 @@
       this.activePolarity = '+';
       this.repelFeedback = null;
       this.integrity = global.CONFIG.MAX_INTEGRITY;
-      this.surge = null;
+      this.surges = [];
       this.surgeCooldown = typeof level.initialSurgeDelay === 'number' ? level.initialSurgeDelay : 3.0;
       this.surgeRowIndex = 0;
       this._initPantograph();
@@ -191,7 +198,7 @@
           if (this.input.mouse.justPressed) {
             if (existing && existing.fixed) {
               // Fixed anchors cannot be overwritten
-            } else if (this._hasSamePolarityNeighbor(snapped.col, snapped.row, this.activePolarity)) {
+            } else if (this.deadZones.has(key) || this._hasSamePolarityNeighbor(snapped.col, snapped.row, this.activePolarity)) {
               this.repelFeedback = { col: snapped.col, row: snapped.row, timer: 0.45 };
             } else {
               this.wallBlocks.set(key, {
@@ -230,41 +237,54 @@
 
     _updateSurge(dt) {
       const { RELAY_WALL } = global.CONFIG.LAYOUT;
-      const { SURGE_WARNING_TIME, SURGE_INTERVAL, STATES } = global.CONFIG;
+      const { SURGE_WARNING_TIME, SURGE_INTERVAL } = global.CONFIG;
+      const level = this.levels[this.currentLevelIndex] || {};
+      const surgeCount = level.surgeRows || 1;
 
-      if (!this.surge) {
+      if (this.surges.length === 0) {
         this.surgeCooldown -= dt;
         if (this.surgeCooldown <= 0) {
-          const level = this.levels[this.currentLevelIndex] || {};
-          let row;
-          if (level.movingSurges) {
-            row = this.surgeRowIndex;
-            this.surgeRowIndex = (this.surgeRowIndex + 1) % RELAY_WALL.rows;
-          } else {
-            row = Math.floor(Math.random() * RELAY_WALL.rows);
+          const usedRows = new Set();
+          for (let i = 0; i < surgeCount; i++) {
+            let row;
+            if (level.movingSurges) {
+              row = this.surgeRowIndex;
+              this.surgeRowIndex = (this.surgeRowIndex + 1) % RELAY_WALL.rows;
+            } else {
+              do {
+                row = Math.floor(Math.random() * RELAY_WALL.rows);
+              } while (usedRows.has(row) && usedRows.size < RELAY_WALL.rows);
+            }
+            usedRows.add(row);
+            this.surges.push({
+              row,
+              phase: 'WARNING',
+              timer: SURGE_WARNING_TIME,
+              strikeTimer: 0.35
+            });
           }
-          this.surge = {
-            row,
-            phase: 'WARNING',
-            timer: SURGE_WARNING_TIME,
-            strikeTimer: 0.35
-          };
         }
         return;
       }
 
-      if (this.surge.phase === 'WARNING') {
-        this.surge.timer -= dt;
-        if (this.surge.timer <= 0) {
-          this._executeSurgeStrike(this.surge.row);
-          this.surge.phase = 'STRIKE';
+      for (let i = this.surges.length - 1; i >= 0; i--) {
+        const s = this.surges[i];
+        if (s.phase === 'WARNING') {
+          s.timer -= dt;
+          if (s.timer <= 0) {
+            this._executeSurgeStrike(s.row);
+            s.phase = 'STRIKE';
+          }
+        } else if (s.phase === 'STRIKE') {
+          s.strikeTimer -= dt;
+          if (s.strikeTimer <= 0) {
+            this.surges.splice(i, 1);
+          }
         }
-      } else if (this.surge.phase === 'STRIKE') {
-        this.surge.strikeTimer -= dt;
-        if (this.surge.strikeTimer <= 0) {
-          this.surge = null;
-          this.surgeCooldown = SURGE_INTERVAL;
-        }
+      }
+
+      if (this.surges.length === 0) {
+        this.surgeCooldown = SURGE_INTERVAL;
       }
     }
 
@@ -724,9 +744,22 @@
           const cx = gridX + c * wall.cellSize;
           const cy = gridY + r * wall.cellSize;
           const isSnapped = c === hoverCol && r === hoverRow;
-          const block = this.wallBlocks.get(`${c},${r}`);
+          const cellKey = `${c},${r}`;
+          const isDeadZone = this.deadZones.has(cellKey);
+          const block = this.wallBlocks.get(cellKey);
 
-          if (block) {
+          if (isDeadZone) {
+            ctx.fillStyle = '#1e1b2e';
+            ctx.fillRect(cx, cy, wall.cellSize, wall.cellSize);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx + 8, cy + 8);
+            ctx.lineTo(cx + wall.cellSize - 8, cy + wall.cellSize - 8);
+            ctx.moveTo(cx + wall.cellSize - 8, cy + 8);
+            ctx.lineTo(cx + 8, cy + wall.cellSize - 8);
+            ctx.stroke();
+          } else if (block) {
             const isPos = block.polarity === '+';
             ctx.fillStyle = isPos ? 'rgba(245, 158, 11, 0.35)' : 'rgba(139, 92, 246, 0.35)';
             ctx.fillRect(cx + 2, cy + 2, wall.cellSize - 4, wall.cellSize - 4);
@@ -794,10 +827,10 @@
         ctx.fillText('REPEL!', rx + wall.cellSize / 2, ry - 6);
       }
 
-      // Draw voltage surge warning or strike on the marked row
-      if (this.surge) {
-        const sy = gridY + this.surge.row * wall.cellSize;
-        if (this.surge.phase === 'WARNING') {
+      // Draw voltage surge warnings or strikes on marked rows
+      for (const s of this.surges) {
+        const sy = gridY + s.row * wall.cellSize;
+        if (s.phase === 'WARNING') {
           const pulse = 0.2 + 0.15 * Math.sin(this.elapsedTime * 16);
           ctx.fillStyle = `rgba(248, 113, 113, ${pulse})`;
           ctx.fillRect(gridX, sy, gridWidth, wall.cellSize);
@@ -808,8 +841,8 @@
           ctx.textAlign = 'left';
           ctx.fillStyle = '#fca5a5';
           ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
-          ctx.fillText(`SURGE ${Math.max(0, this.surge.timer).toFixed(1)}s`, gridX + 6, sy + 16);
-        } else if (this.surge.phase === 'STRIKE') {
+          ctx.fillText(`SURGE ${Math.max(0, s.timer).toFixed(1)}s`, gridX + 6, sy + 16);
+        } else if (s.phase === 'STRIKE') {
           ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
           ctx.fillRect(gridX, sy, gridWidth, wall.cellSize);
 

@@ -60,12 +60,24 @@
       title: 'Level 4: High Tension',
       blueprintCols: 5,
       blueprintRows: 5,
+      initialScale: 3,
+      timeLimit: 110,
+      surgeRows: 2,
+      hint: 'Build a U-shaped bridge at 3x. Avoid dead zones & dual surges!',
+      deadZones: [
+        { col: 2, row: 2 },
+        { col: 5, row: 2 },
+        { col: 8, row: 4 },
+        { col: 3, row: 5 }
+      ],
       blueprint: [
         { col: 1, row: 1 },
-        { col: 2, row: 1 },
-        { col: 2, row: 2 },
+        { col: 1, row: 2 },
+        { col: 1, row: 3 },
         { col: 2, row: 3 },
-        { col: 3, row: 3 }
+        { col: 3, row: 3 },
+        { col: 3, row: 2 },
+        { col: 3, row: 1 }
       ]
     },
     {
