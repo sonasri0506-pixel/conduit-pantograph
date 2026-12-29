@@ -13,6 +13,7 @@
       this.pantograph = null;
       this.wallBlocks = new Map();
       this.activePolarity = '+';
+      this.repelFeedback = null;
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
@@ -56,6 +57,7 @@
       this.elapsedTime = 0;
       this.wallBlocks.clear();
       this.activePolarity = '+';
+      this.repelFeedback = null;
       this._initPantograph();
       this.setState(global.CONFIG.STATES.PLAYING);
     }
@@ -127,6 +129,12 @@
 
     _updatePlaying(dt) {
       this.elapsedTime += dt;
+      if (this.repelFeedback) {
+        this.repelFeedback.timer -= dt;
+        if (this.repelFeedback.timer <= 0) {
+          this.repelFeedback = null;
+        }
+      }
       if (this.pantograph) {
         if (this.input.wasPressed('Digit1')) {
           this.pantograph.setScale(2);
@@ -144,11 +152,15 @@
         if (snapped) {
           const key = `${snapped.col},${snapped.row}`;
           if (this.input.mouse.justPressed) {
-            this.wallBlocks.set(key, {
-              col: snapped.col,
-              row: snapped.row,
-              polarity: this.activePolarity
-            });
+            if (this._hasSamePolarityNeighbor(snapped.col, snapped.row, this.activePolarity)) {
+              this.repelFeedback = { col: snapped.col, row: snapped.row, timer: 0.45 };
+            } else {
+              this.wallBlocks.set(key, {
+                col: snapped.col,
+                row: snapped.row,
+                polarity: this.activePolarity
+              });
+            }
           } else if (this.input.mouse.rightJustPressed) {
             this.wallBlocks.delete(key);
           }
@@ -165,6 +177,22 @@
       } else if (this.input.wasPressed('KeyM')) {
         this.setState(STATES.MENU);
       }
+    }
+
+    _hasSamePolarityNeighbor(col, row, polarity) {
+      const neighbors = [
+        [col + 1, row],
+        [col - 1, row],
+        [col, row + 1],
+        [col, row - 1]
+      ];
+      for (const [nc, nr] of neighbors) {
+        const neighbor = this.wallBlocks.get(`${nc},${nr}`);
+        if (neighbor && neighbor.polarity === polarity) {
+          return true;
+        }
+      }
+      return false;
     }
 
     _getSnappedWallCell() {
@@ -482,12 +510,67 @@
         }
       }
 
+      // Draw bridge links between adjacent opposite-polarity blocks
+      this.wallBlocks.forEach((block) => {
+        const rightNeighbor = this.wallBlocks.get(`${block.col + 1},${block.row}`);
+        if (rightNeighbor && rightNeighbor.polarity !== block.polarity) {
+          const x1 = gridX + block.col * wall.cellSize + wall.cellSize / 2;
+          const y1 = gridY + block.row * wall.cellSize + wall.cellSize / 2;
+          const x2 = gridX + rightNeighbor.col * wall.cellSize + wall.cellSize / 2;
+          const y2 = gridY + rightNeighbor.row * wall.cellSize + wall.cellSize / 2;
+          this._drawBridgeLink(x1, y1, x2, y2);
+        }
+        const bottomNeighbor = this.wallBlocks.get(`${block.col},${block.row + 1}`);
+        if (bottomNeighbor && bottomNeighbor.polarity !== block.polarity) {
+          const x1 = gridX + block.col * wall.cellSize + wall.cellSize / 2;
+          const y1 = gridY + block.row * wall.cellSize + wall.cellSize / 2;
+          const x2 = gridX + bottomNeighbor.col * wall.cellSize + wall.cellSize / 2;
+          const y2 = gridY + bottomNeighbor.row * wall.cellSize + wall.cellSize / 2;
+          this._drawBridgeLink(x1, y1, x2, y2);
+        }
+      });
+
+      // Draw repel feedback if placement was rejected
+      if (this.repelFeedback) {
+        const rx = gridX + this.repelFeedback.col * wall.cellSize;
+        const ry = gridY + this.repelFeedback.row * wall.cellSize;
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.35)';
+        ctx.fillRect(rx + 2, ry + 2, wall.cellSize - 4, wall.cellSize - 4);
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(rx + 2, ry + 2, wall.cellSize - 4, wall.cellSize - 4);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+        ctx.fillText('REPEL!', rx + wall.cellSize / 2, ry - 6);
+      }
+
       if (hoverCol >= 0 && hoverRow >= 0) {
         ctx.textAlign = 'right';
         ctx.fillStyle = COLORS.ACCENT;
         ctx.font = '600 14px system-ui, -apple-system, sans-serif';
         ctx.fillText(`Cell: (${hoverCol}, ${hoverRow})`, wall.x + wall.width - 16, wall.y + 26);
       }
+    }
+
+    _drawBridgeLink(x1, y1, x2, y2) {
+      const { ctx } = this;
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const midX = (x1 + x2) / 2;
+      const midY = (y1 + y2) / 2;
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(midX, midY, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     _renderPausedOverlay() {
