@@ -22,10 +22,14 @@
       title: 'Level 2: Dual Rails',
       blueprintCols: 5,
       blueprintRows: 5,
+      initialScale: 3,
+      timeLimit: 100,
+      movingSurges: true,
+      initialSurgeDelay: 4,
+      hint: 'Build an L-shaped bridge at 3x scale. Watch for sweeping surges!',
       blueprint: [
         { col: 1, row: 1 },
-        { col: 2, row: 1 },
-        { col: 3, row: 1 },
+        { col: 1, row: 2 },
         { col: 1, row: 3 },
         { col: 2, row: 3 },
         { col: 3, row: 3 }

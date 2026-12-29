@@ -19,6 +19,7 @@
       this.integrity = global.CONFIG.MAX_INTEGRITY;
       this.surge = null;
       this.surgeCooldown = 3.0;
+      this.surgeRowIndex = 0;
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
@@ -61,13 +62,14 @@
       const level = this.levels[clamped] || {};
       this.currentLevelIndex = clamped;
       this.elapsedTime = 0;
-      this.timeRemaining = global.CONFIG.LEVEL_TIME_LIMIT;
+      this.timeRemaining = typeof level.timeLimit === 'number' ? level.timeLimit : global.CONFIG.LEVEL_TIME_LIMIT;
       this.wallBlocks.clear();
       this.activePolarity = '+';
       this.repelFeedback = null;
       this.integrity = global.CONFIG.MAX_INTEGRITY;
       this.surge = null;
       this.surgeCooldown = typeof level.initialSurgeDelay === 'number' ? level.initialSurgeDelay : 3.0;
+      this.surgeRowIndex = 0;
       this._initPantograph();
       this.setState(global.CONFIG.STATES.PLAYING);
     }
@@ -218,7 +220,14 @@
       if (!this.surge) {
         this.surgeCooldown -= dt;
         if (this.surgeCooldown <= 0) {
-          const row = Math.floor(Math.random() * RELAY_WALL.rows);
+          const level = this.levels[this.currentLevelIndex] || {};
+          let row;
+          if (level.movingSurges) {
+            row = this.surgeRowIndex;
+            this.surgeRowIndex = (this.surgeRowIndex + 1) % RELAY_WALL.rows;
+          } else {
+            row = Math.floor(Math.random() * RELAY_WALL.rows);
+          }
           this.surge = {
             row,
             phase: 'WARNING',
