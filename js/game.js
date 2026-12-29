@@ -289,6 +289,47 @@
       ctx.fillStyle = COLORS.ACCENT;
       ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
       ctx.fillText('BLUEPRINT', panel.x + panel.width / 2, panel.y + 26);
+
+      // Draw target shape of grid cells for the current level
+      const level = this.levels[this.currentLevelIndex];
+      if (!level || !Array.isArray(level.blueprint)) return;
+
+      const cols = level.blueprintCols || 5;
+      const rows = level.blueprintRows || 5;
+      const cellSize = 36;
+      const gridWidth = cols * cellSize;
+      const gridHeight = rows * cellSize;
+      const gridX = panel.x + Math.floor((panel.width - gridWidth) / 2);
+      const gridY = panel.y + 60;
+
+      const targetSet = new Set(level.blueprint.map((cell) => `${cell.col},${cell.row}`));
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = gridX + c * cellSize;
+          const cy = gridY + r * cellSize;
+          const isTarget = targetSet.has(`${c},${r}`);
+
+          if (isTarget) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+            ctx.fillRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+            ctx.strokeStyle = COLORS.ACCENT;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+          } else {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+            ctx.fillRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+          }
+        }
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLORS.TEXT_SECONDARY;
+      ctx.font = '500 14px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Target: ${level.blueprint.length} cells`, panel.x + panel.width / 2, gridY + gridHeight + 32);
     }
 
     _renderRelayWall(wall) {

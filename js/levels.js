@@ -2,10 +2,73 @@
   'use strict';
 
   global.LEVELS = [
-    { id: 1, title: 'Level 1: First Spark' },
-    { id: 2, title: 'Level 2: Dual Rails' },
-    { id: 3, title: 'Level 3: Cross-Feed' },
-    { id: 4, title: 'Level 4: High Tension' },
-    { id: 5, title: 'Level 5: Grand Grid' }
+    {
+      id: 1,
+      title: 'Level 1: First Spark',
+      blueprintCols: 5,
+      blueprintRows: 5,
+      blueprint: [
+        { col: 1, row: 1 },
+        { col: 1, row: 2 },
+        { col: 1, row: 3 },
+        { col: 2, row: 3 },
+        { col: 3, row: 3 }
+      ]
+    },
+    {
+      id: 2,
+      title: 'Level 2: Dual Rails',
+      blueprintCols: 5,
+      blueprintRows: 5,
+      blueprint: [
+        { col: 1, row: 1 },
+        { col: 2, row: 1 },
+        { col: 3, row: 1 },
+        { col: 1, row: 3 },
+        { col: 2, row: 3 },
+        { col: 3, row: 3 }
+      ]
+    },
+    {
+      id: 3,
+      title: 'Level 3: Cross-Feed',
+      blueprintCols: 5,
+      blueprintRows: 5,
+      blueprint: [
+        { col: 2, row: 1 },
+        { col: 1, row: 2 },
+        { col: 2, row: 2 },
+        { col: 3, row: 2 },
+        { col: 2, row: 3 }
+      ]
+    },
+    {
+      id: 4,
+      title: 'Level 4: High Tension',
+      blueprintCols: 5,
+      blueprintRows: 5,
+      blueprint: [
+        { col: 1, row: 1 },
+        { col: 2, row: 1 },
+        { col: 2, row: 2 },
+        { col: 2, row: 3 },
+        { col: 3, row: 3 }
+      ]
+    },
+    {
+      id: 5,
+      title: 'Level 5: Grand Grid',
+      blueprintCols: 5,
+      blueprintRows: 5,
+      blueprint: [
+        { col: 1, row: 1 },
+        { col: 3, row: 1 },
+        { col: 1, row: 2 },
+        { col: 2, row: 2 },
+        { col: 3, row: 2 },
+        { col: 1, row: 3 },
+        { col: 3, row: 3 }
+      ]
+    }
   ];
 })(window);
