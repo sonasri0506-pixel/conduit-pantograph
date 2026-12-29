@@ -77,7 +77,8 @@
         blueprintOrigin: { x: bpGridX, y: bpGridY },
         blueprintSize: { width: bpGridWidth, height: bpGridHeight },
         wallOrigin: { x: wallGridX, y: wallGridY },
-        scale: RELAY_WALL.cellSize / bpCellSize
+        wallSize: { width: wallGridWidth, height: wallGridHeight },
+        scale: 2
       });
     }
 
@@ -123,6 +124,13 @@
     _updatePlaying(dt) {
       this.elapsedTime += dt;
       if (this.pantograph) {
+        if (this.input.wasPressed('Digit1')) {
+          this.pantograph.setScale(2);
+        } else if (this.input.wasPressed('Digit2')) {
+          this.pantograph.setScale(3);
+        } else if (this.input.wasPressed('Digit3')) {
+          this.pantograph.setScale(4);
+        }
         this.pantograph.update(this.input);
       }
       const { STATES } = global.CONFIG;
@@ -281,10 +289,11 @@
       // Bottom controls & mouse coordinate readout
       const mx = Math.round(this.input.mouse.x);
       const my = Math.round(this.input.mouse.y);
+      const currentScale = this.pantograph ? this.pantograph.scale : 2;
       ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.TEXT_SECONDARY;
       ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`Mouse: (${mx}, ${my})`, 24, CANVAS_HEIGHT - 18);
+      ctx.fillText(`Mouse: (${mx}, ${my})   |   Scale: ${currentScale}x [1 / 2 / 3]`, 24, CANVAS_HEIGHT - 18);
 
       ctx.textAlign = 'right';
       ctx.fillText('[P / ESC] Pause   [W] Win   [L] Lose   [M] Menu', CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);

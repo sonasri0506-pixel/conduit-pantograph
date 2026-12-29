@@ -20,7 +20,8 @@
       this.blueprintOrigin = { x: options.blueprintOrigin.x, y: options.blueprintOrigin.y };
       this.blueprintSize = { width: options.blueprintSize.width, height: options.blueprintSize.height };
       this.wallOrigin = { x: options.wallOrigin.x, y: options.wallOrigin.y };
-      this.scale = options.scale || 1.3333;
+      this.wallSize = { width: options.wallSize.width, height: options.wallSize.height };
+      this.scale = options.scale || 2;
 
       this.stylus = {
         x: this.blueprintOrigin.x + this.blueprintSize.width / 2,
@@ -30,11 +31,19 @@
       this._updateToolPosition();
     }
 
+    setScale(newScale) {
+      this.scale = newScale;
+      this._updateToolPosition();
+    }
+
     _updateToolPosition() {
       const offsetX = this.stylus.x - this.blueprintOrigin.x;
       const offsetY = this.stylus.y - this.blueprintOrigin.y;
-      this.tool.x = this.wallOrigin.x + offsetX * this.scale;
-      this.tool.y = this.wallOrigin.y + offsetY * this.scale;
+      const rawX = this.wallOrigin.x + offsetX * this.scale;
+      const rawY = this.wallOrigin.y + offsetY * this.scale;
+
+      this.tool.x = Math.max(this.wallOrigin.x, Math.min(rawX, this.wallOrigin.x + this.wallSize.width));
+      this.tool.y = Math.max(this.wallOrigin.y, Math.min(rawY, this.wallOrigin.y + this.wallSize.height));
     }
 
     update(input) {
