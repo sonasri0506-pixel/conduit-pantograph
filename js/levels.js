@@ -7,12 +7,14 @@
       title: 'Level 1: First Spark',
       blueprintCols: 5,
       blueprintRows: 5,
+      initialScale: 2,
+      initialSurgeDelay: 30,
+      hint: 'Place 4 alternating (+ / -) blocks in a straight line at 2x.',
       blueprint: [
-        { col: 1, row: 1 },
         { col: 1, row: 2 },
-        { col: 1, row: 3 },
-        { col: 2, row: 3 },
-        { col: 3, row: 3 }
+        { col: 2, row: 2 },
+        { col: 3, row: 2 },
+        { col: 4, row: 2 }
       ]
     },
     {

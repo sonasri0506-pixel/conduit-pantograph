@@ -58,6 +58,7 @@
     startLevel(index) {
       if (this.levels.length === 0) return;
       const clamped = Math.max(0, Math.min(index, this.levels.length - 1));
+      const level = this.levels[clamped] || {};
       this.currentLevelIndex = clamped;
       this.elapsedTime = 0;
       this.timeRemaining = global.CONFIG.LEVEL_TIME_LIMIT;
@@ -66,7 +67,7 @@
       this.repelFeedback = null;
       this.integrity = global.CONFIG.MAX_INTEGRITY;
       this.surge = null;
-      this.surgeCooldown = 3.0;
+      this.surgeCooldown = typeof level.initialSurgeDelay === 'number' ? level.initialSurgeDelay : 3.0;
       this._initPantograph();
       this.setState(global.CONFIG.STATES.PLAYING);
     }
@@ -93,7 +94,7 @@
         blueprintSize: { width: bpGridWidth, height: bpGridHeight },
         wallOrigin: { x: wallGridX, y: wallGridY },
         wallSize: { width: wallGridWidth, height: wallGridHeight },
-        scale: 2
+        scale: level.initialScale || 2
       });
     }
 
@@ -626,6 +627,41 @@
       ctx.fillStyle = COLORS.TEXT_SECONDARY;
       ctx.font = '500 14px system-ui, -apple-system, sans-serif';
       ctx.fillText(`Target: ${level.blueprint.length} cells`, panel.x + panel.width / 2, gridY + gridHeight + 32);
+
+      if (level.hint) {
+        this._drawWrappedText(
+          level.hint,
+          panel.x + panel.width / 2,
+          gridY + gridHeight + 62,
+          panel.width - 28,
+          18
+        );
+      }
+    }
+
+    _drawWrappedText(text, centerX, startY, maxWidth, lineHeight) {
+      const { ctx } = this;
+      const words = text.split(' ');
+      let line = '';
+      let y = startY;
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? `${line} ${words[i]}` : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+          ctx.fillText(line, centerX, y);
+          line = words[i];
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, centerX, y);
+      }
     }
 
     _renderRelayWall(wall) {
