@@ -85,14 +85,43 @@
       title: 'Level 5: Grand Grid',
       blueprintCols: 5,
       blueprintRows: 5,
+      initialScale: 2,
+      timeLimit: 150,
+      surgeInterval: 2.5,
+      surgeRows: 2,
+      hint: 'Stage 1/2: Build the Cross at 2x scale!',
+      stages: [
+        {
+          scale: 2,
+          hint: 'Stage 1/2: Build the Cross at 2x scale!',
+          blueprint: [
+            { col: 2, row: 1 },
+            { col: 1, row: 2 },
+            { col: 2, row: 2 },
+            { col: 3, row: 2 },
+            { col: 2, row: 3 }
+          ]
+        },
+        {
+          scale: 4,
+          hint: 'Stage 2/2: Build the H-Bridge at 4x scale!',
+          blueprint: [
+            { col: 1, row: 1 },
+            { col: 3, row: 1 },
+            { col: 1, row: 2 },
+            { col: 2, row: 2 },
+            { col: 3, row: 2 },
+            { col: 1, row: 3 },
+            { col: 3, row: 3 }
+          ]
+        }
+      ],
       blueprint: [
-        { col: 1, row: 1 },
-        { col: 3, row: 1 },
+        { col: 2, row: 1 },
         { col: 1, row: 2 },
         { col: 2, row: 2 },
         { col: 3, row: 2 },
-        { col: 1, row: 3 },
-        { col: 3, row: 3 }
+        { col: 2, row: 3 }
       ]
     }
   ];

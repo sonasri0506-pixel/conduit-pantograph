@@ -3,7 +3,7 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 16 — Level 4 Dead Zones',
+    PHASE_LABEL: 'Phase 17 — Level 5 Finale',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
     TOTAL_LEVELS: 5,

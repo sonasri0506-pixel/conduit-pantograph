@@ -9,6 +9,7 @@
       this.levels = global.LEVELS || [];
       this.state = global.CONFIG.STATES.MENU;
       this.currentLevelIndex = 0;
+      this.stageIndex = 0;
       this.elapsedTime = 0;
       this.timeRemaining = global.CONFIG.LEVEL_TIME_LIMIT;
       this.score = 0;
@@ -62,6 +63,7 @@
       const clamped = Math.max(0, Math.min(index, this.levels.length - 1));
       const level = this.levels[clamped] || {};
       this.currentLevelIndex = clamped;
+      this.stageIndex = 0;
       this.elapsedTime = 0;
       this.timeRemaining = typeof level.timeLimit === 'number' ? level.timeLimit : global.CONFIG.LEVEL_TIME_LIMIT;
       this.wallBlocks.clear();
@@ -207,16 +209,14 @@
                 polarity: this.activePolarity
               });
               if (this._checkBlueprintWin()) {
-                this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
-                this.setState(global.CONFIG.STATES.WIN);
+                this._handleStageOrLevelWin();
               }
             }
           } else if (this.input.mouse.rightJustPressed) {
             if (existing && !existing.fixed) {
               this.wallBlocks.delete(key);
               if (this._checkBlueprintWin()) {
-                this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
-                this.setState(global.CONFIG.STATES.WIN);
+                this._handleStageOrLevelWin();
               }
             }
           }
@@ -232,6 +232,29 @@
         this.setState(STATES.LOSE);
       } else if (this.input.wasPressed('KeyM')) {
         this.setState(STATES.MENU);
+      }
+    }
+
+    _getActiveStage(level) {
+      if (level && Array.isArray(level.stages) && level.stages[this.stageIndex]) {
+        return level.stages[this.stageIndex];
+      }
+      return level;
+    }
+
+    _handleStageOrLevelWin() {
+      const level = this.levels[this.currentLevelIndex] || {};
+      if (Array.isArray(level.stages) && this.stageIndex + 1 < level.stages.length) {
+        this.stageIndex += 1;
+        this.wallBlocks.clear();
+        const nextStage = level.stages[this.stageIndex];
+        if (this.pantograph && nextStage.scale) {
+          this.pantograph.setScale(nextStage.scale);
+        }
+        this.score += 150;
+      } else {
+        this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
+        this.setState(global.CONFIG.STATES.WIN);
       }
     }
 
@@ -284,7 +307,7 @@
       }
 
       if (this.surges.length === 0) {
-        this.surgeCooldown = SURGE_INTERVAL;
+        this.surgeCooldown = typeof level.surgeInterval === 'number' ? level.surgeInterval : SURGE_INTERVAL;
       }
     }
 
@@ -329,23 +352,24 @@
 
     _checkBlueprintWin() {
       const level = this.levels[this.currentLevelIndex];
-      if (!level || !Array.isArray(level.blueprint) || level.blueprint.length === 0) {
+      const stage = this._getActiveStage(level);
+      if (!stage || !Array.isArray(stage.blueprint) || stage.blueprint.length === 0) {
         return false;
       }
 
-      if (this.wallBlocks.size !== level.blueprint.length) {
+      if (this.wallBlocks.size !== stage.blueprint.length) {
         return false;
       }
 
       // Normalize blueprint coordinates to its top-left bounding box
       let bpMinC = Infinity;
       let bpMinR = Infinity;
-      for (const cell of level.blueprint) {
+      for (const cell of stage.blueprint) {
         if (cell.col < bpMinC) bpMinC = cell.col;
         if (cell.row < bpMinR) bpMinR = cell.row;
       }
       const bpNormalized = new Set(
-        level.blueprint.map((cell) => `${cell.col - bpMinC},${cell.row - bpMinR}`)
+        stage.blueprint.map((cell) => `${cell.col - bpMinC},${cell.row - bpMinR}`)
       );
 
       // Normalize placed wall blocks to their top-left bounding box
@@ -543,7 +567,8 @@
       const level = this.levels[this.currentLevelIndex] || { title: 'Level' };
 
       // Top HUD: Level, Score, Blocks Left, Integrity, Time
-      const targetCount = Array.isArray(level.blueprint) ? level.blueprint.length : 0;
+      const stage = this._getActiveStage(level);
+      const targetCount = stage && Array.isArray(stage.blueprint) ? stage.blueprint.length : 0;
       const blocksLeft = Math.max(0, targetCount - this.wallBlocks.size);
 
       ctx.textAlign = 'left';
@@ -631,9 +656,10 @@
       ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
       ctx.fillText('BLUEPRINT', panel.x + panel.width / 2, panel.y + 26);
 
-      // Draw target shape of grid cells for the current level
+      // Draw target shape of grid cells for the current level/stage
       const level = this.levels[this.currentLevelIndex];
-      if (!level || !Array.isArray(level.blueprint)) return;
+      const stage = this._getActiveStage(level);
+      if (!stage || !Array.isArray(stage.blueprint)) return;
 
       const cols = level.blueprintCols || 5;
       const rows = level.blueprintRows || 5;
@@ -643,7 +669,7 @@
       const gridX = panel.x + Math.floor((panel.width - gridWidth) / 2);
       const gridY = panel.y + 60;
 
-      const targetSet = new Set(level.blueprint.map((cell) => `${cell.col},${cell.row}`));
+      const targetSet = new Set(stage.blueprint.map((cell) => `${cell.col},${cell.row}`));
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
@@ -670,11 +696,12 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = COLORS.TEXT_SECONDARY;
       ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`Target: ${level.blueprint.length} cells`, panel.x + panel.width / 2, gridY + gridHeight + 32);
+      ctx.fillText(`Target: ${stage.blueprint.length} cells`, panel.x + panel.width / 2, gridY + gridHeight + 32);
 
-      if (level.hint) {
+      const hintText = stage.hint || level.hint;
+      if (hintText) {
         this._drawWrappedText(
-          level.hint,
+          hintText,
           panel.x + panel.width / 2,
           gridY + gridHeight + 62,
           panel.width - 28,
