@@ -22,9 +22,33 @@
       this.surges = [];
       this.surgeCooldown = 3.0;
       this.surgeRowIndex = 0;
+      this.progress = this._loadProgress();
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
+    }
+
+    _loadProgress() {
+      const fallback = { unlockedLevel: 1, bestScores: {} };
+      try {
+        const raw = global.localStorage.getItem(global.CONFIG.STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: typeof parsed.unlockedLevel === 'number' ? Math.max(1, parsed.unlockedLevel) : 1,
+          bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {}
+        };
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    _saveProgress() {
+      try {
+        global.localStorage.setItem(global.CONFIG.STORAGE_KEY, JSON.stringify(this.progress));
+      } catch (e) {
+        // Ignore storage errors (e.g. private browsing / quota)
+      }
     }
 
     start() {
@@ -154,7 +178,10 @@
         }
       }
       if (this.input.wasPressed('Enter') || this.input.wasPressed('Space')) {
-        this.startLevel(this.currentLevelIndex);
+        const level = this.levels[this.currentLevelIndex];
+        if (level && level.id <= this.progress.unlockedLevel) {
+          this.startLevel(this.currentLevelIndex);
+        }
       }
     }
 
@@ -253,7 +280,16 @@
         }
         this.score += 150;
       } else {
-        this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
+        const levelScore = (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
+        this.score += levelScore;
+        const prevBest = this.progress.bestScores[level.id] || 0;
+        if (levelScore > prevBest) {
+          this.progress.bestScores[level.id] = levelScore;
+        }
+        if (level.id >= this.progress.unlockedLevel && level.id < this.levels.length) {
+          this.progress.unlockedLevel = level.id + 1;
+        }
+        this._saveProgress();
         this.setState(global.CONFIG.STATES.WIN);
       }
     }
@@ -555,9 +591,18 @@
       this.levels.forEach((level, index) => {
         const y = startY + index * lineHeight;
         const isSelected = index === this.currentLevelIndex;
-        ctx.fillStyle = isSelected ? COLORS.ACCENT : COLORS.TEXT_PRIMARY;
+        const isUnlocked = level.id <= this.progress.unlockedLevel;
+        const best = this.progress.bestScores[level.id];
+
+        if (!isUnlocked) {
+          ctx.fillStyle = '#475569';
+        } else {
+          ctx.fillStyle = isSelected ? COLORS.ACCENT : COLORS.TEXT_PRIMARY;
+        }
+
         const prefix = isSelected ? '> ' : '  ';
-        ctx.fillText(`${prefix}${level.title}`, CANVAS_WIDTH / 2, y);
+        const status = !isUnlocked ? ' [LOCKED]' : best ? `  (Best: ${best})` : '';
+        ctx.fillText(`${prefix}${level.title}${status}`, CANVAS_WIDTH / 2, y);
       });
     }
 

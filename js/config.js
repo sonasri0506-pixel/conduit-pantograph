@@ -3,7 +3,8 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 17 — Level 5 Finale',
+    PHASE_LABEL: 'Phase 18 — Level Select & Progress',
+    STORAGE_KEY: 'conduit_pantograph_progress_v1',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
     TOTAL_LEVELS: 5,
