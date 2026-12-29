@@ -3,7 +3,7 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 18 — Level Select & Progress',
+    PHASE_LABEL: 'Phase 19 — Sounds & Help Screen',
     STORAGE_KEY: 'conduit_pantograph_progress_v1',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
@@ -31,6 +31,7 @@
     },
     STATES: {
       MENU: 'MENU',
+      HELP: 'HELP',
       PLAYING: 'PLAYING',
       PAUSED: 'PAUSED',
       WIN: 'WIN',

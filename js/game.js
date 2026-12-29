@@ -23,6 +23,8 @@
       this.surgeCooldown = 3.0;
       this.surgeRowIndex = 0;
       this.progress = this._loadProgress();
+      this.audioCtx = null;
+      this.muted = false;
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
@@ -48,6 +50,67 @@
         global.localStorage.setItem(global.CONFIG.STORAGE_KEY, JSON.stringify(this.progress));
       } catch (e) {
         // Ignore storage errors (e.g. private browsing / quota)
+      }
+    }
+
+    _initAudio() {
+      if (this.audioCtx) {
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        return;
+      }
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (AudioCtx) {
+        this.audioCtx = new AudioCtx();
+      }
+    }
+
+    _playBeep(type) {
+      if (this.muted || !this.audioCtx) return;
+      try {
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+
+        if (type === 'action') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.start(now);
+          osc.stop(now + 0.06);
+        } else if (type === 'success') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.08);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        } else if (type === 'damage') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.16);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (type === 'win') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.09);
+          osc.frequency.setValueAtTime(783.99, now + 0.18);
+          osc.frequency.setValueAtTime(1046.5, now + 0.27);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now);
+          osc.stop(now + 0.42);
+        }
+      } catch (e) {
+        // Ignore audio errors
       }
     }
 
@@ -146,9 +209,21 @@
     update(dt) {
       const { STATES } = global.CONFIG;
 
+      // Initialize Web Audio only after a user gesture
+      if (this.input.justPressed.size > 0 || this.input.mouse.justPressed || this.input.mouse.rightJustPressed) {
+        this._initAudio();
+      }
+
+      if (this.input.wasPressed('KeyM')) {
+        this.muted = !this.muted;
+      }
+
       switch (this.state) {
         case STATES.MENU:
           this._updateMenu();
+          break;
+        case STATES.HELP:
+          this._updateHelp();
           break;
         case STATES.PLAYING:
           this._updatePlaying(dt);
@@ -177,11 +252,22 @@
           this.currentLevelIndex = i;
         }
       }
+      if (this.input.wasPressed('KeyH')) {
+        this.setState(global.CONFIG.STATES.HELP);
+        return;
+      }
       if (this.input.wasPressed('Enter') || this.input.wasPressed('Space')) {
         const level = this.levels[this.currentLevelIndex];
         if (level && level.id <= this.progress.unlockedLevel) {
+          this._playBeep('action');
           this.startLevel(this.currentLevelIndex);
         }
+      }
+    }
+
+    _updateHelp() {
+      if (this.input.wasPressed('KeyH') || this.input.wasPressed('Escape') || this.input.wasPressed('Enter')) {
+        this.setState(global.CONFIG.STATES.MENU);
       }
     }
 
@@ -210,13 +296,17 @@
       if (this.pantograph) {
         if (this.input.wasPressed('Digit1')) {
           this.pantograph.setScale(2);
+          this._playBeep('action');
         } else if (this.input.wasPressed('Digit2')) {
           this.pantograph.setScale(3);
+          this._playBeep('action');
         } else if (this.input.wasPressed('Digit3')) {
           this.pantograph.setScale(4);
+          this._playBeep('action');
         }
         if (this.input.wasPressed('Space')) {
           this.activePolarity = this.activePolarity === '+' ? '-' : '+';
+          this._playBeep('action');
         }
         this.pantograph.update(this.input);
 
@@ -229,12 +319,14 @@
               // Fixed anchors cannot be overwritten
             } else if (this.deadZones.has(key) || this._hasSamePolarityNeighbor(snapped.col, snapped.row, this.activePolarity)) {
               this.repelFeedback = { col: snapped.col, row: snapped.row, timer: 0.45 };
+              this._playBeep('damage');
             } else {
               this.wallBlocks.set(key, {
                 col: snapped.col,
                 row: snapped.row,
                 polarity: this.activePolarity
               });
+              this._playBeep('action');
               if (this._checkBlueprintWin()) {
                 this._handleStageOrLevelWin();
               }
@@ -242,6 +334,7 @@
           } else if (this.input.mouse.rightJustPressed) {
             if (existing && !existing.fixed) {
               this.wallBlocks.delete(key);
+              this._playBeep('action');
               if (this._checkBlueprintWin()) {
                 this._handleStageOrLevelWin();
               }
@@ -279,6 +372,7 @@
           this.pantograph.setScale(nextStage.scale);
         }
         this.score += 150;
+        this._playBeep('success');
       } else {
         const levelScore = (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
         this.score += levelScore;
@@ -290,6 +384,7 @@
           this.progress.unlockedLevel = level.id + 1;
         }
         this._saveProgress();
+        this._playBeep('win');
         this.setState(global.CONFIG.STATES.WIN);
       }
     }
@@ -364,6 +459,7 @@
       if (snapped && snapped.row === row) {
         const damage = Math.floor(Math.random() * 3) + 1; // 1 to 3 integrity
         this.integrity = Math.max(0, this.integrity - damage);
+        this._playBeep('damage');
         if (this.integrity <= 0) {
           this.setState(global.CONFIG.STATES.LOSE);
         }
@@ -528,6 +624,9 @@
         case STATES.MENU:
           this._renderMenu();
           break;
+        case STATES.HELP:
+          this._renderHelp();
+          break;
         case STATES.PLAYING:
           this._renderPlaying();
           break;
@@ -604,6 +703,56 @@
         const status = !isUnlocked ? ' [LOCKED]' : best ? `  (Best: ${best})` : '';
         ctx.fillText(`${prefix}${level.title}${status}`, CANVAS_WIDTH / 2, y);
       });
+
+      ctx.fillStyle = COLORS.TEXT_SECONDARY;
+      ctx.font = '500 16px system-ui, -apple-system, sans-serif';
+      const muteLabel = this.muted ? 'Audio: MUTED [M]' : 'Audio: ON [M]';
+      ctx.fillText(`[H] How to Play   |   ${muteLabel}`, CANVAS_WIDTH / 2, 540);
+    }
+
+    _renderHelp() {
+      const { ctx } = this;
+      const { CANVAS_WIDTH, COLORS } = global.CONFIG;
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLORS.TEXT_PRIMARY;
+      ctx.font = 'bold 38px system-ui, -apple-system, sans-serif';
+      ctx.fillText('HOW TO PLAY', CANVAS_WIDTH / 2, 95);
+
+      ctx.fillStyle = COLORS.ACCENT;
+      ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Build a connected, alternating (+ / -) bridge matching the Blueprint.', CANVAS_WIDTH / 2, 135);
+
+      const controls = [
+        ['Mouse (in Blueprint)', 'Move pantograph stylus'],
+        ['Left Click', 'Place block in snapped Relay Wall cell'],
+        ['Right Click', 'Remove placed block'],
+        ['Space', 'Flip polarity (+ / -)'],
+        ['1 / 2 / 3', 'Set pantograph scale (2x / 3x / 4x)'],
+        ['R', 'Restart current level'],
+        ['M', 'Mute / Unmute audio'],
+        ['P / Esc', 'Pause game']
+      ];
+
+      const startY = 195;
+      const lineHeight = 40;
+      ctx.font = '500 18px system-ui, -apple-system, sans-serif';
+
+      controls.forEach(([key, desc], i) => {
+        const y = startY + i * lineHeight;
+        ctx.textAlign = 'right';
+        ctx.fillStyle = COLORS.ACCENT;
+        ctx.fillText(key, CANVAS_WIDTH / 2 - 20, y);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = COLORS.TEXT_PRIMARY;
+        ctx.fillText(desc, CANVAS_WIDTH / 2 + 20, y);
+      });
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLORS.TEXT_SECONDARY;
+      ctx.font = '500 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Press [H], [ESC], or [ENTER] to return to Menu', CANVAS_WIDTH / 2, 545);
     }
 
     _renderPlaying() {
@@ -663,7 +812,8 @@
       );
 
       ctx.textAlign = 'right';
-      ctx.fillText('[R] Restart   [P/ESC] Pause   [M] Menu', CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);
+      const muteText = this.muted ? '[M] Unmute' : '[M] Mute';
+      ctx.fillText(`[R] Restart   [P/ESC] Pause   ${muteText}`, CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);
     }
 
     _renderBlueprintPanel(panel) {
