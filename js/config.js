@@ -3,7 +3,7 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 20 — Final QA',
+    PHASE_LABEL: '2D Conduit Puzzle',
     STORAGE_KEY: 'conduit_pantograph_progress_v1',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
