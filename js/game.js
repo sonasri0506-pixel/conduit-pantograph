@@ -5,7 +5,7 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
-      this.input = new global.InputHandler();
+      this.input = new global.InputHandler(canvas);
       this.levels = global.LEVELS || [];
       this.state = global.CONFIG.STATES.MENU;
       this.currentLevelIndex = 0;
@@ -223,23 +223,136 @@
 
     _renderPlaying() {
       const { ctx } = this;
-      const { CANVAS_WIDTH, CANVAS_HEIGHT, COLORS } = global.CONFIG;
+      const { CANVAS_WIDTH, CANVAS_HEIGHT, COLORS, LAYOUT } = global.CONFIG;
       const level = this.levels[this.currentLevelIndex] || { title: 'Level' };
 
+      // Top HUD
       ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.TEXT_PRIMARY;
       ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText(level.title, 28, 42);
+      ctx.fillText(level.title, 24, 42);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = COLORS.ACCENT;
       ctx.font = '600 18px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`Time: ${this.elapsedTime.toFixed(1)}s`, CANVAS_WIDTH - 28, 42);
+      ctx.fillText(`Time: ${this.elapsedTime.toFixed(1)}s`, CANVAS_WIDTH - 24, 42);
 
-      ctx.textAlign = 'center';
+      // Left: Small Blueprint Panel
+      this._renderBlueprintPanel(LAYOUT.BLUEPRINT);
+
+      // Right: Large Relay Wall Grid
+      this._renderRelayWall(LAYOUT.RELAY_WALL);
+
+      // Bottom controls & mouse coordinate readout
+      const mx = Math.round(this.input.mouse.x);
+      const my = Math.round(this.input.mouse.y);
+      ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.TEXT_SECONDARY;
-      ctx.font = '500 16px system-ui, -apple-system, sans-serif';
-      ctx.fillText('PLAYING STATE — [P / ESC] Pause   [W] Win   [L] Lose   [M] Menu', CANVAS_WIDTH / 2, CANVAS_HEIGHT - 32);
+      ctx.font = '500 14px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Mouse: (${mx}, ${my})`, 24, CANVAS_HEIGHT - 18);
+
+      ctx.textAlign = 'right';
+      ctx.fillText('[P / ESC] Pause   [W] Win   [L] Lose   [M] Menu', CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);
+    }
+
+    _renderBlueprintPanel(panel) {
+      const { ctx } = this;
+      const { COLORS } = global.CONFIG;
+
+      // Blueprint background
+      ctx.fillStyle = '#0c1e38';
+      ctx.fillRect(panel.x, panel.y, panel.width, panel.height);
+
+      // Blueprint inner grid
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = 1;
+      for (let gx = panel.x + 25; gx < panel.x + panel.width; gx += 25) {
+        ctx.beginPath();
+        ctx.moveTo(gx, panel.y);
+        ctx.lineTo(gx, panel.y + panel.height);
+        ctx.stroke();
+      }
+      for (let gy = panel.y + 25; gy < panel.y + panel.height; gy += 25) {
+        ctx.beginPath();
+        ctx.moveTo(panel.x, gy);
+        ctx.lineTo(panel.x + panel.width, gy);
+        ctx.stroke();
+      }
+
+      // Panel border
+      ctx.strokeStyle = COLORS.ACCENT;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(panel.x, panel.y, panel.width, panel.height);
+
+      // Panel title
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLORS.ACCENT;
+      ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+      ctx.fillText('BLUEPRINT', panel.x + panel.width / 2, panel.y + 26);
+    }
+
+    _renderRelayWall(wall) {
+      const { ctx } = this;
+      const { COLORS } = global.CONFIG;
+
+      // Wall background
+      ctx.fillStyle = '#111c2e';
+      ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+
+      // Panel border
+      ctx.strokeStyle = COLORS.BORDER;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wall.x, wall.y, wall.width, wall.height);
+
+      // Wall title
+      ctx.textAlign = 'left';
+      ctx.fillStyle = COLORS.TEXT_SECONDARY;
+      ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+      ctx.fillText('RELAY WALL', wall.x + 16, wall.y + 26);
+
+      // Center the grid inside the relay wall panel
+      const gridWidth = wall.cols * wall.cellSize;
+      const gridHeight = wall.rows * wall.cellSize;
+      const gridX = wall.x + Math.floor((wall.width - gridWidth) / 2);
+      const gridY = wall.y + 42 + Math.floor((wall.height - 54 - gridHeight) / 2);
+
+      // Determine hovered cell from mapped mouse coordinates
+      const { mouse } = this.input;
+      let hoverCol = -1;
+      let hoverRow = -1;
+      if (
+        mouse.inside &&
+        mouse.x >= gridX &&
+        mouse.x < gridX + gridWidth &&
+        mouse.y >= gridY &&
+        mouse.y < gridY + gridHeight
+      ) {
+        hoverCol = Math.floor((mouse.x - gridX) / wall.cellSize);
+        hoverRow = Math.floor((mouse.y - gridY) / wall.cellSize);
+      }
+
+      // Draw grid cells
+      for (let r = 0; r < wall.rows; r++) {
+        for (let c = 0; c < wall.cols; c++) {
+          const cx = gridX + c * wall.cellSize;
+          const cy = gridY + r * wall.cellSize;
+          const isHovered = c === hoverCol && r === hoverRow;
+
+          ctx.fillStyle = isHovered ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)';
+          ctx.fillRect(cx, cy, wall.cellSize, wall.cellSize);
+
+          ctx.strokeStyle = isHovered ? COLORS.ACCENT : '#243247';
+          ctx.lineWidth = isHovered ? 2 : 1;
+          ctx.strokeRect(cx, cy, wall.cellSize, wall.cellSize);
+        }
+      }
+
+      if (hoverCol >= 0 && hoverRow >= 0) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = COLORS.ACCENT;
+        ctx.font = '600 14px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`Cell: (${hoverCol}, ${hoverRow})`, wall.x + wall.width - 16, wall.y + 26);
+      }
     }
 
     _renderPausedOverlay() {
