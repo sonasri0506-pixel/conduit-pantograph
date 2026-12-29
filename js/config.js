@@ -3,11 +3,12 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 11 — HUD & Timer',
+    PHASE_LABEL: 'Phase 12 — Win, Lose & Restart',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
     TOTAL_LEVELS: 5,
     MAX_INTEGRITY: 10,
+    LEVEL_TIME_LIMIT: 60,
     SURGE_WARNING_TIME: 1.5,
     SURGE_INTERVAL: 4.5,
     LAYOUT: {

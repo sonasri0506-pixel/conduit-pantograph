@@ -10,6 +10,7 @@
       this.state = global.CONFIG.STATES.MENU;
       this.currentLevelIndex = 0;
       this.elapsedTime = 0;
+      this.timeRemaining = global.CONFIG.LEVEL_TIME_LIMIT;
       this.score = 0;
       this.pantograph = null;
       this.wallBlocks = new Map();
@@ -59,6 +60,7 @@
       const clamped = Math.max(0, Math.min(index, this.levels.length - 1));
       this.currentLevelIndex = clamped;
       this.elapsedTime = 0;
+      this.timeRemaining = global.CONFIG.LEVEL_TIME_LIMIT;
       this.wallBlocks.clear();
       this.activePolarity = '+';
       this.repelFeedback = null;
@@ -136,6 +138,18 @@
 
     _updatePlaying(dt) {
       this.elapsedTime += dt;
+      this.timeRemaining -= dt;
+      if (this.timeRemaining <= 0) {
+        this.timeRemaining = 0;
+        this.setState(global.CONFIG.STATES.LOSE);
+        return;
+      }
+
+      if (this.input.wasPressed('KeyR')) {
+        this.startLevel(this.currentLevelIndex);
+        return;
+      }
+
       if (this.repelFeedback) {
         this.repelFeedback.timer -= dt;
         if (this.repelFeedback.timer <= 0) {
@@ -505,9 +519,9 @@
       ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
       ctx.fillText(`Integrity: ${this.integrity}/${global.CONFIG.MAX_INTEGRITY}`, CANVAS_WIDTH - 145, 40);
 
-      ctx.fillStyle = COLORS.ACCENT;
+      ctx.fillStyle = this.timeRemaining <= 10 ? '#f87171' : COLORS.ACCENT;
       ctx.font = '600 16px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`Time: ${this.elapsedTime.toFixed(1)}s`, CANVAS_WIDTH - 24, 40);
+      ctx.fillText(`Time: ${this.timeRemaining.toFixed(1)}s`, CANVAS_WIDTH - 24, 40);
 
       // Left: Small Blueprint Panel
       this._renderBlueprintPanel(LAYOUT.BLUEPRINT);
@@ -534,7 +548,7 @@
       );
 
       ctx.textAlign = 'right';
-      ctx.fillText('[P / ESC] Pause   [W] Win   [L] Lose   [M] Menu', CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);
+      ctx.fillText('[R] Restart   [P/ESC] Pause   [M] Menu', CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);
     }
 
     _renderBlueprintPanel(panel) {
