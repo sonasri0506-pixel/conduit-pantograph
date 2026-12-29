@@ -11,6 +11,8 @@
         y: 0,
         down: false,
         justPressed: false,
+        rightDown: false,
+        rightJustPressed: false,
         inside: false
       };
 
@@ -31,23 +33,37 @@
       };
 
       this._onMouseDown = (e) => {
-        if (e.button !== 0) return;
         this._updateMousePosition(e);
-        if (!this.mouse.down) {
-          this.mouse.justPressed = true;
+        if (e.button === 0) {
+          if (!this.mouse.down) {
+            this.mouse.justPressed = true;
+          }
+          this.mouse.down = true;
+        } else if (e.button === 2) {
+          if (!this.mouse.rightDown) {
+            this.mouse.rightJustPressed = true;
+          }
+          this.mouse.rightDown = true;
         }
-        this.mouse.down = true;
       };
 
       this._onMouseUp = (e) => {
-        if (e.button !== 0) return;
         this._updateMousePosition(e);
-        this.mouse.down = false;
+        if (e.button === 0) {
+          this.mouse.down = false;
+        } else if (e.button === 2) {
+          this.mouse.rightDown = false;
+        }
+      };
+
+      this._onContextMenu = (e) => {
+        e.preventDefault();
       };
 
       this._onMouseLeave = () => {
         this.mouse.inside = false;
         this.mouse.down = false;
+        this.mouse.rightDown = false;
       };
 
       global.addEventListener('keydown', this._onKeyDown);
@@ -67,6 +83,7 @@
       this.canvas.addEventListener('mousedown', this._onMouseDown);
       global.addEventListener('mouseup', this._onMouseUp);
       this.canvas.addEventListener('mouseleave', this._onMouseLeave);
+      this.canvas.addEventListener('contextmenu', this._onContextMenu);
     }
 
     _detachCanvas() {
@@ -75,6 +92,7 @@
       this.canvas.removeEventListener('mousedown', this._onMouseDown);
       global.removeEventListener('mouseup', this._onMouseUp);
       this.canvas.removeEventListener('mouseleave', this._onMouseLeave);
+      this.canvas.removeEventListener('contextmenu', this._onContextMenu);
       this.canvas = null;
     }
 
@@ -99,6 +117,7 @@
     endFrame() {
       this.justPressed.clear();
       this.mouse.justPressed = false;
+      this.mouse.rightJustPressed = false;
     }
 
     destroy() {

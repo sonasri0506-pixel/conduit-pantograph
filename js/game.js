@@ -11,6 +11,8 @@
       this.currentLevelIndex = 0;
       this.elapsedTime = 0;
       this.pantograph = null;
+      this.wallBlocks = new Map();
+      this.activePolarity = '+';
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
@@ -52,6 +54,8 @@
       const clamped = Math.max(0, Math.min(index, this.levels.length - 1));
       this.currentLevelIndex = clamped;
       this.elapsedTime = 0;
+      this.wallBlocks.clear();
+      this.activePolarity = '+';
       this._initPantograph();
       this.setState(global.CONFIG.STATES.PLAYING);
     }
@@ -131,7 +135,24 @@
         } else if (this.input.wasPressed('Digit3')) {
           this.pantograph.setScale(4);
         }
+        if (this.input.wasPressed('Space')) {
+          this.activePolarity = this.activePolarity === '+' ? '-' : '+';
+        }
         this.pantograph.update(this.input);
+
+        const snapped = this._getSnappedWallCell();
+        if (snapped) {
+          const key = `${snapped.col},${snapped.row}`;
+          if (this.input.mouse.justPressed) {
+            this.wallBlocks.set(key, {
+              col: snapped.col,
+              row: snapped.row,
+              polarity: this.activePolarity
+            });
+          } else if (this.input.mouse.rightJustPressed) {
+            this.wallBlocks.delete(key);
+          }
+        }
       }
       const { STATES } = global.CONFIG;
 
@@ -144,6 +165,23 @@
       } else if (this.input.wasPressed('KeyM')) {
         this.setState(STATES.MENU);
       }
+    }
+
+    _getSnappedWallCell() {
+      if (!this.pantograph) return null;
+      const { RELAY_WALL } = global.CONFIG.LAYOUT;
+      const gridWidth = RELAY_WALL.cols * RELAY_WALL.cellSize;
+      const gridHeight = RELAY_WALL.rows * RELAY_WALL.cellSize;
+      const gridX = RELAY_WALL.x + Math.floor((RELAY_WALL.width - gridWidth) / 2);
+      const gridY = RELAY_WALL.y + 42 + Math.floor((RELAY_WALL.height - 54 - gridHeight) / 2);
+
+      const rawCol = Math.floor((this.pantograph.tool.x - gridX) / RELAY_WALL.cellSize);
+      const rawRow = Math.floor((this.pantograph.tool.y - gridY) / RELAY_WALL.cellSize);
+
+      return {
+        col: Math.max(0, Math.min(rawCol, RELAY_WALL.cols - 1)),
+        row: Math.max(0, Math.min(rawRow, RELAY_WALL.rows - 1))
+      };
     }
 
     _updatePaused() {
@@ -293,7 +331,11 @@
       ctx.textAlign = 'left';
       ctx.fillStyle = COLORS.TEXT_SECONDARY;
       ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-      ctx.fillText(`Mouse: (${mx}, ${my})   |   Scale: ${currentScale}x [1 / 2 / 3]`, 24, CANVAS_HEIGHT - 18);
+      ctx.fillText(
+        `Mouse: (${mx}, ${my})   |   Scale: ${currentScale}x [1/2/3]   |   Polarity: ${this.activePolarity} [SPACE]`,
+        24,
+        CANVAS_HEIGHT - 18
+      );
 
       ctx.textAlign = 'right';
       ctx.fillText('[P / ESC] Pause   [W] Win   [L] Lose   [M] Menu', CANVAS_WIDTH - 24, CANVAS_HEIGHT - 18);
@@ -401,33 +443,41 @@
       const gridX = wall.x + Math.floor((wall.width - gridWidth) / 2);
       const gridY = wall.y + 42 + Math.floor((wall.height - 54 - gridHeight) / 2);
 
-      // Determine hovered cell from mapped mouse coordinates
-      const { mouse } = this.input;
-      let hoverCol = -1;
-      let hoverRow = -1;
-      if (
-        mouse.inside &&
-        mouse.x >= gridX &&
-        mouse.x < gridX + gridWidth &&
-        mouse.y >= gridY &&
-        mouse.y < gridY + gridHeight
-      ) {
-        hoverCol = Math.floor((mouse.x - gridX) / wall.cellSize);
-        hoverRow = Math.floor((mouse.y - gridY) / wall.cellSize);
-      }
+      // Determine snapped cell from pantograph tool (fallback to mouse hover)
+      const snapped = this._getSnappedWallCell();
+      const hoverCol = snapped ? snapped.col : -1;
+      const hoverRow = snapped ? snapped.row : -1;
 
-      // Draw grid cells
+      // Draw grid cells and placed blocks
       for (let r = 0; r < wall.rows; r++) {
         for (let c = 0; c < wall.cols; c++) {
           const cx = gridX + c * wall.cellSize;
           const cy = gridY + r * wall.cellSize;
-          const isHovered = c === hoverCol && r === hoverRow;
+          const isSnapped = c === hoverCol && r === hoverRow;
+          const block = this.wallBlocks.get(`${c},${r}`);
 
-          ctx.fillStyle = isHovered ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)';
-          ctx.fillRect(cx, cy, wall.cellSize, wall.cellSize);
+          if (block) {
+            const isPos = block.polarity === '+';
+            ctx.fillStyle = isPos ? 'rgba(245, 158, 11, 0.35)' : 'rgba(139, 92, 246, 0.35)';
+            ctx.fillRect(cx + 2, cy + 2, wall.cellSize - 4, wall.cellSize - 4);
 
-          ctx.strokeStyle = isHovered ? COLORS.ACCENT : '#243247';
-          ctx.lineWidth = isHovered ? 2 : 1;
+            ctx.strokeStyle = isPos ? '#f59e0b' : '#a78bfa';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(cx + 2, cy + 2, wall.cellSize - 4, wall.cellSize - 4);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = isPos ? '#fbbf24' : '#c4b5fd';
+            ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
+            ctx.fillText(block.polarity, cx + wall.cellSize / 2, cy + wall.cellSize / 2 + 1);
+            ctx.textBaseline = 'alphabetic';
+          } else {
+            ctx.fillStyle = isSnapped ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.65)';
+            ctx.fillRect(cx, cy, wall.cellSize, wall.cellSize);
+          }
+
+          ctx.strokeStyle = isSnapped ? COLORS.ACCENT : '#243247';
+          ctx.lineWidth = isSnapped ? 2 : 1;
           ctx.strokeRect(cx, cy, wall.cellSize, wall.cellSize);
         }
       }
