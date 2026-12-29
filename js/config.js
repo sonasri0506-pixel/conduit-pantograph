@@ -3,7 +3,7 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 8 — Locking & Repel Rules',
+    PHASE_LABEL: 'Phase 9 — Blueprint Matching & Win',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
     TOTAL_LEVELS: 5,

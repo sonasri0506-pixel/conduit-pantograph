@@ -160,9 +160,15 @@
                 row: snapped.row,
                 polarity: this.activePolarity
               });
+              if (this._checkBlueprintWin()) {
+                this.setState(global.CONFIG.STATES.WIN);
+              }
             }
           } else if (this.input.mouse.rightJustPressed) {
             this.wallBlocks.delete(key);
+            if (this._checkBlueprintWin()) {
+              this.setState(global.CONFIG.STATES.WIN);
+            }
           }
         }
       }
@@ -177,6 +183,70 @@
       } else if (this.input.wasPressed('KeyM')) {
         this.setState(STATES.MENU);
       }
+    }
+
+    _checkBlueprintWin() {
+      const level = this.levels[this.currentLevelIndex];
+      if (!level || !Array.isArray(level.blueprint) || level.blueprint.length === 0) {
+        return false;
+      }
+
+      if (this.wallBlocks.size !== level.blueprint.length) {
+        return false;
+      }
+
+      // Normalize blueprint coordinates to its top-left bounding box
+      let bpMinC = Infinity;
+      let bpMinR = Infinity;
+      for (const cell of level.blueprint) {
+        if (cell.col < bpMinC) bpMinC = cell.col;
+        if (cell.row < bpMinR) bpMinR = cell.row;
+      }
+      const bpNormalized = new Set(
+        level.blueprint.map((cell) => `${cell.col - bpMinC},${cell.row - bpMinR}`)
+      );
+
+      // Normalize placed wall blocks to their top-left bounding box
+      let wallMinC = Infinity;
+      let wallMinR = Infinity;
+      const blocks = Array.from(this.wallBlocks.values());
+      for (const b of blocks) {
+        if (b.col < wallMinC) wallMinC = b.col;
+        if (b.row < wallMinR) wallMinR = b.row;
+      }
+
+      for (const b of blocks) {
+        const normKey = `${b.col - wallMinC},${b.row - wallMinR}`;
+        if (!bpNormalized.has(normKey)) {
+          return false;
+        }
+      }
+
+      // Verify all blocks form one connected locked bridge (opposite-polarity neighbors)
+      const visited = new Set();
+      const queue = [blocks[0]];
+      visited.add(`${blocks[0].col},${blocks[0].row}`);
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        const neighbors = [
+          [curr.col + 1, curr.row],
+          [curr.col - 1, curr.row],
+          [curr.col, curr.row + 1],
+          [curr.col, curr.row - 1]
+        ];
+        for (const [nc, nr] of neighbors) {
+          const nKey = `${nc},${nr}`;
+          if (visited.has(nKey)) continue;
+          const neighbor = this.wallBlocks.get(nKey);
+          if (neighbor && neighbor.polarity !== curr.polarity) {
+            visited.add(nKey);
+            queue.push(neighbor);
+          }
+        }
+      }
+
+      return visited.size === this.wallBlocks.size;
     }
 
     _hasSamePolarityNeighbor(col, row, polarity) {
