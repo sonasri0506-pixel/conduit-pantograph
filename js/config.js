@@ -3,7 +3,7 @@
 
   global.CONFIG = {
     GAME_TITLE: 'CONDUIT PANTOGRAPH',
-    PHASE_LABEL: 'Phase 4 — Blueprint Target Shape',
+    PHASE_LABEL: 'Phase 5 — Pantograph Linkage',
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
     TOTAL_LEVELS: 5,

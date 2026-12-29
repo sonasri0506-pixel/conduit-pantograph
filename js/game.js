@@ -10,6 +10,7 @@
       this.state = global.CONFIG.STATES.MENU;
       this.currentLevelIndex = 0;
       this.elapsedTime = 0;
+      this.pantograph = null;
       this.running = false;
       this._rafId = null;
       this._lastTimestamp = 0;
@@ -51,7 +52,33 @@
       const clamped = Math.max(0, Math.min(index, this.levels.length - 1));
       this.currentLevelIndex = clamped;
       this.elapsedTime = 0;
+      this._initPantograph();
       this.setState(global.CONFIG.STATES.PLAYING);
+    }
+
+    _initPantograph() {
+      const { BLUEPRINT, RELAY_WALL } = global.CONFIG.LAYOUT;
+      const level = this.levels[this.currentLevelIndex] || { blueprintCols: 5, blueprintRows: 5 };
+      const bpCols = level.blueprintCols || 5;
+      const bpRows = level.blueprintRows || 5;
+      const bpCellSize = 36;
+      const bpGridWidth = bpCols * bpCellSize;
+      const bpGridHeight = bpRows * bpCellSize;
+      const bpGridX = BLUEPRINT.x + Math.floor((BLUEPRINT.width - bpGridWidth) / 2);
+      const bpGridY = BLUEPRINT.y + 60;
+
+      const wallGridWidth = RELAY_WALL.cols * RELAY_WALL.cellSize;
+      const wallGridHeight = RELAY_WALL.rows * RELAY_WALL.cellSize;
+      const wallGridX = RELAY_WALL.x + Math.floor((RELAY_WALL.width - wallGridWidth) / 2);
+      const wallGridY = RELAY_WALL.y + 42 + Math.floor((RELAY_WALL.height - 54 - wallGridHeight) / 2);
+
+      this.pantograph = new global.Pantograph({
+        pivot: { x: BLUEPRINT.x + 20, y: BLUEPRINT.y + BLUEPRINT.height - 20 },
+        blueprintOrigin: { x: bpGridX, y: bpGridY },
+        blueprintSize: { width: bpGridWidth, height: bpGridHeight },
+        wallOrigin: { x: wallGridX, y: wallGridY },
+        scale: RELAY_WALL.cellSize / bpCellSize
+      });
     }
 
     update(dt) {
@@ -95,6 +122,9 @@
 
     _updatePlaying(dt) {
       this.elapsedTime += dt;
+      if (this.pantograph) {
+        this.pantograph.update(this.input);
+      }
       const { STATES } = global.CONFIG;
 
       if (this.input.wasPressed('KeyP') || this.input.wasPressed('Escape')) {
@@ -242,6 +272,11 @@
 
       // Right: Large Relay Wall Grid
       this._renderRelayWall(LAYOUT.RELAY_WALL);
+
+      // Pantograph linkage (pivot -> stylus -> wall tool)
+      if (this.pantograph) {
+        this.pantograph.render(ctx);
+      }
 
       // Bottom controls & mouse coordinate readout
       const mx = Math.round(this.input.mouse.x);
