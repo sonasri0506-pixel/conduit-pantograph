@@ -40,11 +40,18 @@
       title: 'Level 3: Cross-Feed',
       blueprintCols: 5,
       blueprintRows: 5,
+      initialScale: 2,
+      timeLimit: 100,
+      hint: 'Build a T-shaped bridge around the fixed polarity anchors.',
+      anchors: [
+        { col: 5, row: 2, polarity: '-' },
+        { col: 5, row: 4, polarity: '-' }
+      ],
       blueprint: [
+        { col: 1, row: 1 },
         { col: 2, row: 1 },
-        { col: 1, row: 2 },
+        { col: 3, row: 1 },
         { col: 2, row: 2 },
-        { col: 3, row: 2 },
         { col: 2, row: 3 }
       ]
     },

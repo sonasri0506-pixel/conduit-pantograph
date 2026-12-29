@@ -64,6 +64,16 @@
       this.elapsedTime = 0;
       this.timeRemaining = typeof level.timeLimit === 'number' ? level.timeLimit : global.CONFIG.LEVEL_TIME_LIMIT;
       this.wallBlocks.clear();
+      if (Array.isArray(level.anchors)) {
+        for (const anchor of level.anchors) {
+          this.wallBlocks.set(`${anchor.col},${anchor.row}`, {
+            col: anchor.col,
+            row: anchor.row,
+            polarity: anchor.polarity,
+            fixed: true
+          });
+        }
+      }
       this.activePolarity = '+';
       this.repelFeedback = null;
       this.integrity = global.CONFIG.MAX_INTEGRITY;
@@ -177,8 +187,11 @@
         const snapped = this._getSnappedWallCell();
         if (snapped) {
           const key = `${snapped.col},${snapped.row}`;
+          const existing = this.wallBlocks.get(key);
           if (this.input.mouse.justPressed) {
-            if (this._hasSamePolarityNeighbor(snapped.col, snapped.row, this.activePolarity)) {
+            if (existing && existing.fixed) {
+              // Fixed anchors cannot be overwritten
+            } else if (this._hasSamePolarityNeighbor(snapped.col, snapped.row, this.activePolarity)) {
               this.repelFeedback = { col: snapped.col, row: snapped.row, timer: 0.45 };
             } else {
               this.wallBlocks.set(key, {
@@ -192,10 +205,12 @@
               }
             }
           } else if (this.input.mouse.rightJustPressed) {
-            this.wallBlocks.delete(key);
-            if (this._checkBlueprintWin()) {
-              this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
-              this.setState(global.CONFIG.STATES.WIN);
+            if (existing && !existing.fixed) {
+              this.wallBlocks.delete(key);
+              if (this._checkBlueprintWin()) {
+                this.score += (this.currentLevelIndex + 1) * 100 + this.integrity * 10;
+                this.setState(global.CONFIG.STATES.WIN);
+              }
             }
           }
         }
@@ -717,8 +732,14 @@
             ctx.fillRect(cx + 2, cy + 2, wall.cellSize - 4, wall.cellSize - 4);
 
             ctx.strokeStyle = isPos ? '#f59e0b' : '#a78bfa';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = block.fixed ? 3 : 2;
             ctx.strokeRect(cx + 2, cy + 2, wall.cellSize - 4, wall.cellSize - 4);
+
+            if (block.fixed) {
+              ctx.strokeStyle = '#f8fafc';
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(cx + 6, cy + 6, wall.cellSize - 12, wall.cellSize - 12);
+            }
 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
